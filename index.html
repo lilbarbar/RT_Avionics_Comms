@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rocket Team Avionics</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background-color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      color: #0f172a;
+    }
+    h1, h2, h3, h4 { margin: 0; }
+    .container {
+      max-width: 1200px;
+      margin: 18px auto;
+      padding: 20px;
+    }
+    .center {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .btn {
+      padding: 16px 32px;
+      font-size: 18px;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 6px 18px rgba(2,6,23,0.08);
+    }
+    .btn-blue { background-color: #2563eb; }
+    .btn-green { background-color: #16a34a; }
+    .section {
+      background: #fff;
+      padding: 18px;
+      margin-bottom: 18px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(2,6,23,0.03);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .box {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      background: #ef4444;
+    }
+    .red { background-color: #ef4444; }
+    .green { background-color: #22c55e; }
+    .gray { background-color: #94a3b8; color: #0f172a; }
+    .whitebox { background: #ffffff; color: #0f172a; border: 1px solid #e5e7eb; }
+    input[type="number"] {
+      padding: 6px;
+      margin-right: 6px;
+      width: 80px;
+      text-align: center;
+      border-radius: 6px;
+      border: 1px solid #e6eef8;
+      font-size: 14px;
+    }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #0f172a; }
+    button.fire {
+      background-color: #b91c1c;
+      padding: 10px 20px;
+      color: #fff;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button.toggle {
+      padding: 6px 10px;
+      margin-left: 6px;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .bg-indigo { background-color: #4f46e5; }
+    .bg-indigo:hover { background-color: #4338ca; }
+    .hidden { display: none; }
+    .tooltip {
+      position: absolute;
+      background: #fff;
+      color: #111827;
+      padding: 6px 10px;
+      border-radius: 8px;
+      box-shadow: 0 4px 18px rgba(2,6,23,0.12);
+      font-size: 13px;
+      white-space: nowrap;
+      display: none;
+      transform: translateY(8px);
+      z-index: 10;
+    }
+    .done-btn {
+      background-color: #4f46e5;
+      color: white;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 8px;
+      font-weight: 700;
+    }
+    .done-btn:hover { background-color: #4338ca; }
+    .top-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .metric-card {
+      background: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #eef2ff;
+      text-align: center;
+    }
+    .small { font-size: 12px; color: #475569; }
+    .large { font-size: 18px; font-weight: 700; color: #0f172a; }
+    .controls-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .notice { font-size:13px; color:#7c8798; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <!-- Home Page -->
+  <div class="container" id="homePage">
+    <h1 class="center">Rocket Team Avionics</h1>
+    <div class="center" style="margin-top:34px; gap:20px; position:relative;">
+      <div style="position:relative;">
+        <button class="btn btn-blue" id="groundBtn" onclick="showGround()">Ground Communication</button>
+        <div class="tooltip" id="groundTooltip">Servo Test Mode • Pyro Test Mode</div>
+      </div>
+      <div style="position:relative;">
+        <button class="btn btn-green" id="inflightBtn" onclick="showInflight()">In-Flight Communication</button>
+        <div class="tooltip" id="inflightTooltip">Uplink • Downlink</div>
+      </div>
+    </div>
+    <p class="notice center" style="margin-top:14px;">Connect the backend server (serial → websocket) and this page will receive live telemetry via WebSocket at <code>/ws/telemetry</code>.</p>
+  </div>
+
+  <!-- Ground Page -->
+  <div class="container hidden" id="groundPage">
+    <button onclick="showHome()" style="margin-bottom:10px; padding:6px 10px; border-radius:8px; border:none; background:#eef2ff; cursor:pointer;">⟵ Back</button>
+
+    <div class="section">
+      <h2>Servo Test Mode</h2>
+      <div style="margin-top:12px;">
+        <!-- PID Coefficients -->
+        <div>
+          <strong>PID Coefficients:</strong>
+          <div style="display:flex; gap:12px; margin-top:8px; align-items:end;">
+            <div>
+              <label for="pidP">P</label>
+              <input type="number" id="pidP" value="0" step="0.01" />
+            </div>
+            <div>
+              <label for="pidI">I</label>
+              <input type="number" id="pidI" value="0" step="0.01" />
+            </div>
+            <div>
+              <label for="pidD">D</label>
+              <input type="number" id="pidD" value="0" step="0.01" />
+            </div>
+            <div>
+              <button class="done-btn" onclick="pidDone()">Set PID</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PID Fin Control -->
+        <div style="margin-top:18px;">
+          <strong>PID Fin Control:</strong>
+          <div class="controls-row" style="margin-top:8px;">
+            <button class="toggle bg-indigo" id="pidToggle">Off</button>
+            <div class="small">Toggle PID control on/off for actuators (backend must implement)</div>
+          </div>
+        </div>
+
+        <!-- Servo Position -->
+        <div style="margin-top:18px;">
+          <strong>Servo Position:</strong>
+          <div style="margin-top:8px; display:flex; gap:12px; align-items:center;">
+            <div>
+              <label for="servoChannel">Channel</label>
+              <input type="number" id="servoChannel" value="0" min="0" max="7" />
+            </div>
+            <div>
+              <label for="servoDeg">Degrees</label>
+              <input type="number" id="servoDeg" value="0" />
+            </div>
+            <div>
+              <button class="done-btn" onclick="servoDone()">Actuate Servo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Servo Channel Grid -->
+        <div style="margin-top:14px;">
+          <strong>Servo Channels</strong>
+          <div class="grid" id="servoBoxes" style="margin-top:10px;">
+            <div class="box red">0</div><div class="box red">1</div><div class="box red">2</div><div class="box red">3</div>
+            <div class="box red">4</div><div class="box red">5</div><div class="box red">6</div><div class="box red">7</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pyro Test Mode -->
+    <div class="section">
+      <h2>Pyro Test Mode</h2>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="toggle bg-indigo" id="pyroStatus">Unconnected</button>
+        <div class="small">Pyro hardware state (backend must report actual status)</div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div class="grid" id="pyroBoxes" style="margin-top:10px;">
+          <div class="box red">0</div><div class="box red">1</div><div class="box red">2</div><div class="box red">3</div>
+          <div class="box red">4</div><div class="box red">5</div><div class="box red">6</div><div class="box red">7</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <button class="fire" id="fireBtn">FIRE</button>
+        <div class="small" style="margin-top:8px;">Firing requires backend support and physical interlocks. Use extreme caution. Backend must enforce arming & 2-person rule.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Flight Page -->
+  <div class="container hidden" id="inflightPage">
+    <button onclick="showHome()" style="margin-bottom:10px; padding:6px 10px; border-radius:8px; border:none; background:#eef2ff; cursor:pointer;">⟵ Back</button>
+
+    <!-- Top Metrics -->
+    <div class="section">
+      <h2>Telemetry Summary</h2>
+      <div class="top-metrics" style="margin-top:12px;">
+        <div class="metric-card"><div class="small">Time</div><div class="large" id="time">0</div></div>
+        <div class="metric-card"><div class="small">Altitude (baro)</div><div class="large" id="alt">0</div></div>
+        <div class="metric-card"><div class="small">GPS Altitude</div><div class="large" id="gpsAlt">0</div></div>
+        <div class="metric-card"><div class="small">Roll (gyro)</div><div class="large" id="rollGyro">0</div></div>
+        <div class="metric-card"><div class="small">Mag X</div><div class="large" id="rollMag">0</div></div>
+        <div class="metric-card"><div class="small">Battery (V)</div><div class="large" id="batt">0.00</div></div>
+      </div>
+    </div>
+
+    <!-- Uplink -->
+    <div class="section">
+      <h2>Uplink</h2>
+      <div style="text-align:center; margin-top:12px;">
+        <div class="small">Current State:</div>
+        <div id="stateName" style="font-weight:bold; font-size:22px; margin-top:6px;">Ground Testing</div>
+        <div style="margin-top:12px;">
+          <button class="done-btn" onclick="advanceState()">Advance State</button>
+          <button class="done-btn" style="background:#0ea5e9; margin-left:8px;" onclick="setStatePrompt()">Set State</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Downlink -->
+    <div class="section">
+      <h2>Downlink</h2>
+
+      <!-- System Status -->
+      <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:20px;">
+        <div>
+          <h4>Pyro Channels</h4>
+          <div class="grid" id="downlinkPyros">
+            <div class="box red">0</div><div class="box red">1</div><div class="box red">2</div><div class="box red">3</div>
+            <div class="box red">4</div><div class="box red">5</div><div class="box red">6</div><div class="box red">7</div>
+          </div>
+        </div>
+        <div>
+          <h4>Servo Channels</h4>
+          <div class="grid" id="downlinkServos">
+            <div class="box red">0</div><div class="box red">1</div><div class="box red">2</div><div class="box red">3</div>
+            <div class="box red">4</div><div class="box red">5</div><div class="box red">6</div><div class="box red">7</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sensor Data -->
+      <div style="margin-top:16px;">
+        <h4>Sensor Data</h4>
+        <p id="accel">Acceleration (m/s²): x=0 y=0 z=0</p>
+        <p id="gyro">Gyroscope (°/s): x=0 y=0 z=0</p>
+        <p id="mag">Magnetometer (µT): x=0 y=0 z=0</p>
+        <p id="baro">Barometer: Pressure=0 Pa | Altitude=0 m</p>
+      </div>
+
+      <!-- GPS -->
+      <div style="margin-top:16px;">
+        <h4>GPS</h4>
+        <p id="lat">Latitude: 0</p>
+        <p id="lon">Longitude: 0</p>
+        <button class="toggle bg-indigo" id="validFix">Valid Fix: Off</button>
+        <div style="margin-top:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <span class="box whitebox" id="pdop">PDOP: 0</span>
+          <span class="box whitebox" id="hdop">HDOP: 0</span>
+          <span class="box whitebox" id="vdop">VDOP: 0</span>
+          <span class="box whitebox" id="rssi">RSSI: 0</span>
+        </div>
+      </div>
+
+      <!-- Orientation -->
+      <div style="margin-top:16px;">
+        <h4>Orientation</h4>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="toggle bg-indigo" id="yawBtn">Yaw (gyro): 0</button>
+          <button class="toggle bg-indigo" id="pitchBtn">Pitch (gyro): 0</button>
+          <button class="toggle bg-indigo" id="rollBtn">Roll (gyro): 0</button>
+          <button class="toggle bg-indigo" id="rollMagBtn">Roll (magnetometer): 0</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**************************************************************************
+     * WebSocket + UI integration script
+     *
+     * - Connects to /ws/telemetry (ws/wss based on current page protocol)
+     * - Updates UI elements with incoming telemetry JSON messages
+     * - Provides REST command helpers (POST to /command/*)
+     *
+     * This page assumes a backend server (example: FastAPI app) exposes:
+     *   WS:   ws(s)://<host>/ws/telemetry
+     *   REST: POST /command/set_pid   { p, i, d }
+     *         POST /command/servo     { channel, position }
+     *         POST /command/fire_pyro { channel }
+     *         POST /command/set_state { state }
+     *
+     * IMPORTANT SAFETY: Firing pyros should be gated on backend physical interlocks.
+     **************************************************************************/
+
+    // --- Basic page navigation ---
+    function showHome() {
+      document.getElementById('homePage').classList.remove('hidden');
+      document.getElementById('groundPage').classList.add('hidden');
+      document.getElementById('inflightPage').classList.add('hidden');
+    }
+    function showGround() {
+      document.getElementById('homePage').classList.add('hidden');
+      document.getElementById('groundPage').classList.remove('hidden');
+    }
+    function showInflight() {
+      document.getElementById('homePage').classList.add('hidden');
+      document.getElementById('inflightPage').classList.remove('hidden');
+    }
+
+    // Tooltips
+    const groundBtn = document.getElementById('groundBtn');
+    const groundTooltip = document.getElementById('groundTooltip');
+    groundBtn.addEventListener('mouseenter', () => groundTooltip.style.display='block');
+    groundBtn.addEventListener('mouseleave', () => groundTooltip.style.display='none');
+
+    const inflightBtn = document.getElementById('inflightBtn');
+    const inflightTooltip = document.getElementById('inflightTooltip');
+    inflightBtn.addEventListener('mouseenter', () => inflightTooltip.style.display='block');
+    inflightBtn.addEventListener('mouseleave', () => inflightTooltip.style.display='none');
+
+    // Toggleable boxes (for selection visuals on ground page)
+    document.querySelectorAll('#servoBoxes .box, #pyroBoxes .box').forEach(box => {
+      box.addEventListener('click', () => {
+        box.classList.toggle('red');
+        box.classList.toggle('green');
+      });
+    });
+
+    // Toggles for PID and pyro status
+    const pidToggle = document.getElementById('pidToggle');
+    pidToggle.addEventListener('click', () => {
+      pidToggle.textContent = pidToggle.textContent === 'Off' ? 'On' : 'Off';
+    });
+    const pyroStatus = document.getElementById('pyroStatus');
+    pyroStatus.addEventListener('click', () => {
+      pyroStatus.textContent = pyroStatus.textContent === 'Unconnected' ? 'Connected' : 'Unconnected';
+    });
+
+    // --- WebSocket client ---
+    // Build ws URL relative to current host. If you serve index.html from the backend,
+    // the WebSocket host will be the same host. Otherwise replace with full host:port.
+    const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsHost = location.host; // keep same host:port as page
+    const wsPath = '/ws/telemetry';
+    const wsUrl = wsProtocol + '//' + wsHost + wsPath;
+
+    let ws;
+    let reconnectTimer = null;
+
+    function connectWS() {
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch (e) {
+        console.error('WebSocket construction failed:', e);
+        scheduleReconnect();
+        return;
+      }
+
+      ws.addEventListener('open', () => {
+        console.info('WebSocket connected to', wsUrl);
+        // Clear any UI "disconnected" indicators if you add them
+      });
+
+      ws.addEventListener('message', (ev) => {
+        // Expect JSON telemetry object; silently ignore parse errors
+        try {
+          const t = JSON.parse(ev.data || '{}');
+          updateTelemetryUI(t);
+        } catch (e) {
+          // console.warn('Failed to parse ws message', e);
+        }
+      });
+
+      ws.addEventListener('close', (ev) => {
+        console.warn('WebSocket closed', ev);
+        scheduleReconnect();
+      });
+
+      ws.addEventListener('error', (ev) => {
+        console.error('WebSocket error', ev);
+        if (ws && ws.readyState !== WebSocket.OPEN) {
+          try { ws.close(); } catch {}
+        }
+        scheduleReconnect();
+      });
+    }
+
+    function scheduleReconnect() {
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connectWS();
+      }, 1000);
+    }
+
+    // Start connection
+    connectWS();
+
+    // --- Helper: POST JSON to backend endpoints ---
+    async function postJSON(path, body) {
+      try {
+        const res = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body || {})
+        });
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt}`);
+        }
+        return await res.json();
+      } catch (err) {
+        alert('Command failed: ' + err.message);
+        throw err;
+      }
+    }
+
+    // --- UI action handlers ---
+    function pidDone() {
+      const p = parseFloat(document.getElementById('pidP').value || 0);
+      const i = parseFloat(document.getElementById('pidI').value || 0);
+      const d = parseFloat(document.getElementById('pidD').value || 0);
+      // Best practice: set_pid requires backend + flightcontroller implementing command
+      postJSON('/command/set_pid', { p, i, d }).then(r => {
+        alert('PID set: ' + JSON.stringify(r));
+      }).catch(() => {});
+    }
+
+    function servoDone() {
+      const deg = parseInt(document.getElementById('servoDeg').value || 0);
+      const channel = parseInt(document.getElementById('servoChannel').value || 0);
+      if (channel < 0 || channel > 7) {
+        alert('Servo channel must be 0..7');
+        return;
+      }
+      postJSON('/command/servo', { channel, position: deg }).then(r => {
+        alert('Servo command sent: ' + JSON.stringify(r));
+      }).catch(() => {});
+    }
+
+    // Fire button - extra confirmations & safety text
+    document.getElementById('fireBtn').addEventListener('click', () => {
+      const channel = parseInt(prompt('Enter pyro channel to fire (0-7):', '0') || '0', 10);
+      if (isNaN(channel) || channel < 0 || channel > 7) {
+        alert('Invalid channel');
+        return;
+      }
+      const ack = confirm(`!! SAFETY !!\n\nYou are about to send a FIRE command to pyro channel ${channel}.\n\nMake sure physical arming keys & range safety are in place.\n\nType OK to continue.`);
+      if (!ack) return;
+      // send fire command
+      postJSON('/command/fire_pyro', { channel }).then(r => {
+        alert('Fire command response: ' + JSON.stringify(r));
+      }).catch(() => {});
+    });
+
+    // State management
+    function advanceState() {
+      // Ask backend to advance; backend should enforce validation
+      // Here we just call set_state with next state value if backend implements.
+      // For demo, ask user for target state
+      const st = parseInt(prompt('Enter numeric state value to set (e.g. 0=GROUND_TESTING,1=PRE_FLIGHT,2=FLIGHT):', '1'), 10);
+      if (isNaN(st)) { alert('Invalid state'); return; }
+      postJSON('/command/set_state', { state: st }).then(r => {
+        alert('Set state response: ' + JSON.stringify(r));
+      }).catch(() => {});
+    }
+    function setStatePrompt() {
+      const st = parseInt(prompt('Set state (numeric):', '0'), 10);
+      if (isNaN(st)) return;
+      postJSON('/command/set_state', { state: st }).then(r => alert('Set state: ' + JSON.stringify(r))).catch(() => {});
+    }
+
+    // --- Telemetry UI updater ---
+    function safeToFixed(val, prec=2) {
+      if (val === undefined || val === null) return '0';
+      if (typeof val === 'number') return val.toFixed(prec);
+      return String(val);
+    }
+
+    function updateTelemetryUI(t) {
+      // top metrics
+      if (t.flight_time !== undefined) document.getElementById('time').textContent = t.flight_time;
+      if (t.alt !== undefined) document.getElementById('alt').textContent = safeToFixed(t.alt, 2);
+      // gpsAlt: if backend provides separate field else use alt
+      if (t.gps_alt !== undefined) document.getElementById('gpsAlt').textContent = safeToFixed(t.gps_alt,2);
+      else if (t.alt !== undefined) document.getElementById('gpsAlt').textContent = safeToFixed(t.alt,2);
+      if (t.roll_gyro_int !== undefined) document.getElementById('rollGyro').textContent = safeToFixed(t.roll_gyro_int,2);
+      if (t.magnetometer && t.magnetometer.length >= 1) document.getElementById('rollMag').textContent = safeToFixed(t.magnetometer[0],2);
+      if (t.batt_voltage !== undefined) document.getElementById('batt').textContent = safeToFixed(t.batt_voltage,2) + ' V';
+
+      // pyros
+      if (Array.isArray(t.pyros)) {
+        const nodes = document.querySelectorAll('#downlinkPyros .box');
+        nodes.forEach((n, i) => {
+          const st = t.pyros[i];
+          n.classList.remove('red','green','gray','whitebox');
+          if (st === 3) { n.classList.add('whitebox'); n.textContent = `${i}`; n.style.color = '#000'; }
+          else if (st === 2) { n.classList.add('green'); n.textContent = `${i}`; }
+          else if (st === 1) { n.classList.add('gray'); n.textContent = `${i}`; }
+          else { n.classList.add('red'); n.textContent = `${i}`; }
+        });
+      }
+
+      // servos
+      if (Array.isArray(t.servos)) {
+        const nodes = document.querySelectorAll('#downlinkServos .box');
+        nodes.forEach((n, i) => {
+          n.classList.remove('red','green','gray','whitebox');
+          const val = t.servos[i];
+          n.textContent = (typeof val === 'number') ? String(val) : String(i);
+          n.classList.add('green');
+        });
+      }
+
+      // sensors
+      if (t.accelerometer) {
+        const a = t.accelerometer;
+        document.getElementById('accel').textContent = `Acceleration (m/s²): x=${safeToFixed(a[0],2)} y=${safeToFixed(a[1],2)} z=${safeToFixed(a[2],2)}`;
+      }
+      if (t.yaw_gyro_int !== undefined || t.pitch_gyro_int !== undefined || t.roll_gyro_int !== undefined) {
+        document.getElementById('gyro').textContent =
+          `Gyroscope (°/s): x=${safeToFixed(t.pitch_gyro_int||0,2)} y=${safeToFixed(t.yaw_gyro_int||0,2)} z=${safeToFixed(t.roll_gyro_int||0,2)}`;
+        document.getElementById('yawBtn').textContent = `Yaw (gyro): ${safeToFixed(t.yaw_gyro_int||0,2)}`;
+        document.getElementById('pitchBtn').textContent = `Pitch (gyro): ${safeToFixed(t.pitch_gyro_int||0,2)}`;
+        document.getElementById('rollBtn').textContent = `Roll (gyro): ${safeToFixed(t.roll_gyro_int||0,2)}`;
+      }
+
+      if (t.magnetometer) {
+        const m = t.magnetometer;
+        document.getElementById('mag').textContent = `Magnetometer (µT): x=${safeToFixed(m[0]||0,2)} y=${safeToFixed(m[1]||0,2)} z=${safeToFixed(m[2]||0,2)}`;
+        document.getElementById('rollMagBtn').textContent = `Roll (magnetometer): ${safeToFixed(m[0]||0,2)}`;
+      }
+
+      if (t.barometer !== undefined) {
+        document.getElementById('baro').textContent = `Barometer: Pressure=${t.barometer} Pa | Altitude=${t.alt || 0} m`;
+      }
+
+      if (t.lat !== undefined) document.getElementById('lat').textContent = `Latitude: ${safeToFixed(t.lat,6)}`;
+      if (t.long !== undefined) document.getElementById('lon').textContent = `Longitude: ${safeToFixed(t.long,6)}`;
+
+      if (t.pdop !== undefined) document.getElementById('pdop').textContent = `PDOP: ${safeToFixed(t.pdop,2)}`;
+      if (t.hdop !== undefined) document.getElementById('hdop').textContent = `HDOP: ${safeToFixed(t.hdop,2)}`;
+      if (t.vdop !== undefined) document.getElementById('vdop').textContent = `VDOP: ${safeToFixed(t.vdop,2)}`;
+      if (t.rssi !== undefined) document.getElementById('rssi').textContent = `RSSI: ${safeToFixed(t.rssi,2)}`;
+
+      // gps fix button label
+      if (t.gps_fix !== undefined) {
+        document.getElementById('validFix').textContent = `Valid Fix: ${t.gps_fix ? 'On' : 'Off'}`;
+      }
+
+      // state label
+      if (t.state !== undefined) {
+        document.getElementById('stateName').textContent = String(t.state);
+      }
+    }
+
+    // expose updateTelemetryUI for debugging
+    window.updateTelemetryUI = updateTelemetryUI;
+
+  </script>
+</body>
+</html>
