@@ -2,6 +2,7 @@ import serial
 import bleak
 import struct
 from enum import Enum
+import time
 
 class state(Enum):
     GROUND_TESTING = 0
@@ -182,28 +183,88 @@ class rocket:
             self.pktnum = struct.unpack("<h", packet[125:127])[0]
             print("Packet Number:", self.pktnum)
 
+
+
+
     def ground_downlink_update(self):
-        pass
+        """
+        Simulates receiving a telemetry packet from the ground station.
+        If serial is connected, reads real data. Otherwise, uses dummy data.
+        """
+        if self.ser:
+            self.ser.write(b'\xAB\xAB')  # Example: request telemetry packet
+            time.sleep(0.05)
+            if self.ser.in_waiting > 0:
+                packet = self.ser.read(128)
+                print("Telemetry packet received.")
+                return packet
+        else:
+            print("No serial connection, using dummy telemetry.")
+            return bytes([0]*128)
 
+    # ----------------------------------------------------------
+    # Set rocket state (GROUND_TESTING, FLIGHT, etc.)
+    # ----------------------------------------------------------
+    def set_state(self, new_state):
+        if isinstance(new_state, state):
+            self.state = new_state
+            print(f"Rocket state updated to: {self.state.name}")
+            if self.ser:
+                msg = struct.pack("<B", new_state.value)
+                self.ser.write(b'\xAA\x01' + msg)  # example command format
+        else:
+            print("Invalid state type. Must be of enum 'state'.")
 
-    def set_state(self, state):
-        pass
-
-
+    # ----------------------------------------------------------
+    # Set PID parameters (P, I, D)
+    # ----------------------------------------------------------
     def set_pid(self, p, i, d):
-        pass
+        self.pid = [p, i, d]
+        print(f"PID values updated: P={p}, I={i}, D={d}")
+        if self.ser:
+            msg = struct.pack("<fff", p, i, d)
+            self.ser.write(b'\xAA\x02' + msg)  # example command
 
-
+    # ----------------------------------------------------------
+    # Activate PID control on specific channels
+    # ----------------------------------------------------------
     def pid_activate(self, channels):
-        pass
+        """
+        channels: list of channel indices (0-7)
+        """
+        print(f"PID activated on channels: {channels}")
+        if self.ser:
+            mask = 0
+            for ch in channels:
+                mask |= (1 << ch)
+            msg = struct.pack("<B", mask)
+            self.ser.write(b'\xAA\x03' + msg)
 
-
+    # ----------------------------------------------------------
+    # Fire a pyro channel
+    # ----------------------------------------------------------
     def fire_pyro(self, channel):
-        pass
+        if 0 <= channel < 8:
+            print(f"Firing pyro channel {channel}")
+            self.pyros[channel] = 3  # assume success
+            if self.ser:
+                msg = struct.pack("<B", channel)
+                self.ser.write(b'\xAA\x04' + msg)
+        else:
+            print("Invalid pyro channel (must be 0–7).")
 
-
+    # ----------------------------------------------------------
+    # Move servo to specific position (in microseconds)
+    # ----------------------------------------------------------
     def servo_actuate(self, channel, position):
-        pass
+        if 0 <= channel < 8 and 500 <= position <= 2500:
+            print(f"Actuating servo {channel} to {position}µs")
+            self.servos[channel] = position
+            if self.ser:
+                msg = struct.pack("<BH", channel, position)
+                self.ser.write(b'\xAA\x05' + msg)
+        else:
+            print("Invalid servo channel or position.")
 
 a = rocket()
 a.telemetry_downlink_update()
